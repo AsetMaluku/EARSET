@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manajemen Dokumen, Surat & Berkas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- Navbar -->
+  <header class="bg-blue-700 text-white shadow">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap justify-between items-center gap-3">
+      <div>
+        <h1 class="text-xl font-bold">EARSET - e Arsip Aset BPKAD Promal</h1>
+        <p class="text-xs text-blue-100">Manajemen Berkas & Dokumen Aset</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="role-badge" class="bg-blue-800 px-3 py-1 rounded-full text-xs font-semibold">
+          Mode: Guest (Tamu)
+        </span>
+        <button id="btn-open-login" onclick="toggleModal('login-modal', true)" class="bg-white text-blue-700 px-4 py-1.5 rounded-lg text-sm font-semibold hover:bg-blue-50">
+          Login
+        </button>
+        <button id="btn-logout" onclick="handleLogout()" class="hidden bg-red-500 text-white px-4 py-1.5 rounded-lg text-sm font-semibold hover:bg-red-600">
+          Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Status / Notifikasi -->
+    <div id="alert-box" class="hidden p-3 rounded-lg text-sm font-medium"></div>
+
+    <!-- Tab Navigasi (Kelola Kategori & User hanya muncul untuk Super Admin) -->
+    <div class="flex flex-wrap gap-2 border-b border-slate-300 pb-3">
+      <button id="tab-docs" onclick="switchTab('docs')" class="px-4 py-2 rounded-lg text-sm font-semibold bg-blue-700 text-white">
+        Daftar Dokumen
+      </button>
+      <button id="tab-categories" onclick="switchTab('categories')" class="hidden px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 hover:bg-slate-200">
+        Kelola Kategori (Super Admin)
+      </button>
+      <button id="tab-users" onclick="switchTab('users')" class="hidden px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 hover:bg-slate-200">
+        Kelola User (Super Admin)
+      </button>
+    </div>
+
+    <!-- SECTION 1: DOKUMEN -->
+    <section id="section-docs" class="space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
+        <div class="flex flex-col sm:flex-row gap-3 flex-1">
+          <input id="search-input" type="text" oninput="renderDocuments()" placeholder="Cari nomor surat, perihal, atau pengirim/tujuan..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm flex-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <select id="filter-category" onchange="renderDocuments()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">Semua Kategori</option>
+          </select>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="loadInitialData()" class="border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 rounded-lg text-sm font-medium">
+            Refresh
+          </button>
+          <button id="btn-add-doc" onclick="openDocModal()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+            + Tambah Dokumen
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-slate-100 border-b text-slate-700">
+            <tr>
+              <th class="p-3">No. Surat</th>
+              <th class="p-3">Perihal / Judul</th>
+              <th class="p-3">Kategori</th>
+              <th class="p-3">Tanggal</th>
+              <th class="p-3">Pengirim / Tujuan</th>
+              <th class="p-3">Lokasi Fisik</th>
+              <th class="p-3">Visibilitas</th>
+              <th class="p-3">Berkas</th>
+              <th id="th-doc-actions" class="p-3 hidden">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="docs-tbody">
+            <tr>
+              <td colspan="9" class="p-5 text-center text-slate-500">Memuat data...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 2: KELOLA KATEGORI (Hanya Super Admin) -->
+    <section id="section-categories" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm">
+        <h2 class="font-bold text-base mb-3">Tambah Kategori Baru</h2>
+        <form id="form-add-category" onsubmit="handleAddCategory(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <input id="cat-name" type="text" required placeholder="Nama Kategori (misal: Berita Acara)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <input id="cat-desc" type="text" placeholder="Deskripsi singkat (opsional)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white rounded-lg px-4 py-2 text-sm font-semibold">
+            Simpan Kategori
+          </button>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-slate-100 border-b">
+            <tr>
+              <th class="p-3">ID</th>
+              <th class="p-3">Nama Kategori</th>
+              <th class="p-3">Deskripsi</th>
+              <th class="p-3">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="categories-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 3: KELOLA USER (Hanya Super Admin) -->
+    <section id="section-users" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm">
+        <h2 class="font-bold text-base mb-3">Tambah Pengguna Baru (Password Plain Text)</h2>
+        <form id="form-add-user" onsubmit="handleAddUser(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <input id="new-username" type="text" required placeholder="Username" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <input id="new-password" type="text" required placeholder="Password (teks biasa)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <select id="new-role" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            <option value="operator">operator</option>
+            <option value="super_admin">super_admin</option>
+          </select>
+          <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white rounded-lg px-4 py-2 text-sm font-semibold">
+            Tambah User
+          </button>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-slate-100 border-b">
+            <tr>
+              <th class="p-3">ID</th>
+              <th class="p-3">Username</th>
+              <th class="p-3">Password (Plain Text)</th>
+              <th class="p-3">Role</th>
+              <th class="p-3">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL LOGIN -->
+  <div id="login-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-lg w-full max-w-sm p-6 space-y-4">
+      <h2 class="text-lg font-bold">Login Sistem</h2>
+      <form onsubmit="handleLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Username</label>
+          <input id="login-username" type="text" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Password</label>
+          <input id="login-password" type="password" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="toggleModal('login-modal', false)" class="px-4 py-2 rounded-lg bg-slate-200 text-sm font-medium">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-700 text-white text-sm font-semibold">Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT DOKUMEN -->
+  <div id="doc-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-lg w-full max-w-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <h2 id="doc-modal-title" class="text-lg font-bold">Tambah Dokumen</h2>
+      <form id="doc-form" onsubmit="handleSaveDocument(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input id="doc-id" type="hidden" />
+        <div>
+          <label class="block text-xs font-semibold mb-1">Nomor Surat *</label>
+          <input id="doc-number" type="text" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Kategori * (Dipilih dari daftar)</label>
+          <select id="doc-category" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold mb-1">Perihal / Judul Dokumen *</label>
+          <input id="doc-title" type="text" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Tanggal Dokumen *</label>
+          <input id="doc-date" type="date" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Pengirim / Tujuan</label>
+          <input id="doc-sender" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">URL Berkas (Google Drive / Link)</label>
+          <input id="doc-url" type="url" placeholder="https://..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Lokasi Arsip Fisik</label>
+          <input id="doc-location" type="text" placeholder="Lemari A - Rak 1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Visibilitas</label>
+          <select id="doc-visibility" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            <option value="public">public (Bisa dilihat Guest)</option>
+            <option value="internal">internal (Hanya user login)</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold mb-1">Ringkasan / Keterangan</label>
+          <textarea id="doc-desc" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+        </div>
+        <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
+          <button type="button" onclick="toggleModal('doc-modal', false)" class="px-4 py-2 rounded-lg bg-slate-200 text-sm font-medium">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">Simpan Dokumen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzRzuyZiAmapA-Ejp_EYpPrtOJcg52rmlRgZTcl0MyR2G2uIw7Fgp9A_oIwboT0SisqIA/exec";
+
+    let state = {
+      user: null, // { id, username, role } atau null (Guest)
+      categories: [],
+      documents: [],
+      users: []
+    };
+
+    function showAlert(msg, isError = false) {
+      const box = document.getElementById("alert-box");
+      box.textContent = msg;
+      box.className = `p-3 rounded-lg text-sm font-medium ${
+        isError ? "bg-red-100 text-red-800 border border-red-200" : "bg-emerald-100 text-emerald-800 border border-emerald-200"
+      }`;
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 4000);
+    }
+
+    function toggleModal(id, show) {
+      const el = document.getElementById(id);
+      if (show) {
+        el.classList.remove("hidden");
+        el.classList.add("flex");
+      } else {
+        el.classList.add("hidden");
+        el.classList.remove("flex");
+      }
+    }
+
+    async function apiGet(params = "") {
+      const sep = SCRIPT_URL.includes("?") ? "&" : "?";
+      const res = await fetch(`${SCRIPT_URL}${params ? sep + params : ""}`);
+      return res.json();
+    }
+
+    async function apiPost(bodyObj) {
+      const res = await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(bodyObj)
+      });
+      return res.json();
+    }
+
+    async function loadInitialData() {
+      if (SCRIPT_URL.startsWith("GANTI_")) {
+        showAlert("Silakan isi SCRIPT_URL terlebih dahulu di kode index.html.", true);
+        return;
+      }
+      try {
+        const extraParam = state.user && state.user.role === "super_admin"
+          ? `include_users=true&role=super_admin`
+          : "";
+        const data = await apiGet(extraParam);
+        if (data.status !== "success") {
+          showAlert(data.message || "Gagal memuat data.", true);
+          return;
+        }
+        state.categories = data.categories || [];
+        state.documents = data.documents || [];
+        state.users = data.users || [];
+
+        populateCategorySelects();
+        renderDocuments();
+        if (state.user && state.user.role === "super_admin") {
+          renderCategories();
+          renderUsers();
+        }
+      } catch (err) {
+        showAlert("Kesalahan koneksi ke server: " + err.message, true);
+      }
+    }
+
+    function updateRoleUI() {
+      const badge = document.getElementById("role-badge");
+      const btnLogin = document.getElementById("btn-open-login");
+      const btnLogout = document.getElementById("btn-logout");
+      const btnAddDoc = document.getElementById("btn-add-doc");
+      const thActions = document.getElementById("th-doc-actions");
+      const tabCat = document.getElementById("tab-categories");
+      const tabUsers = document.getElementById("tab-users");
+
+      const isLoggedIn = Boolean(state.user);
+      const isSuperAdmin = isLoggedIn && state.user.role === "super_admin";
+
+      badge.textContent = isLoggedIn
+        ? `User: ${state.user.username} (${state.user.role})`
+        : "Mode: Guest (Tamu)";
+
+      btnLogin.classList.toggle("hidden", isLoggedIn);
+      btnLogout.classList.toggle("hidden", !isLoggedIn);
+      btnAddDoc.classList.toggle("hidden", !isLoggedIn);
+      thActions.classList.toggle("hidden", !isLoggedIn);
+
+      // Operator tidak boleh melihat tab kelola kategori maupun kelola user
+      tabCat.classList.toggle("hidden", !isSuperAdmin);
+      tabUsers.classList.toggle("hidden", !isSuperAdmin);
+
+      if (!isSuperAdmin) {
+        switchTab("docs");
+      }
+    }
+
+    function switchTab(tab) {
+      document.getElementById("section-docs").classList.toggle("hidden", tab !== "docs");
+      document.getElementById("section-categories").classList.toggle("hidden", tab !== "categories");
+      document.getElementById("section-users").classList.toggle("hidden", tab !== "users");
+
+      document.getElementById("tab-docs").className = `px-4 py-2 rounded-lg text-sm font-semibold ${tab === "docs" ? "bg-blue-700 text-white" : "bg-white text-slate-700 hover:bg-slate-200"}`;
+      document.getElementById("tab-categories").className = `px-4 py-2 rounded-lg text-sm font-semibold ${tab === "categories" ? "bg-blue-700 text-white" : "bg-white text-slate-700 hover:bg-slate-200"}`;
+      document.getElementById("tab-users").className = `px-4 py-2 rounded-lg text-sm font-semibold ${tab === "users" ? "bg-blue-700 text-white" : "bg-white text-slate-700 hover:bg-slate-200"}`;
+    }
+
+    function populateCategorySelects() {
+      const filterSel = document.getElementById("filter-category");
+      const docSel = document.getElementById("doc-category");
+      const currentFilter = filterSel.value;
+
+      filterSel.innerHTML = `<option value="">Semua Kategori</option>`;
+      docSel.innerHTML = `<option value="">-- Pilih Kategori --</option>`;
+
+      state.categories.forEach(cat => {
+        filterSel.innerHTML += `<option value="${cat.id}">${escapeHtml(cat.name)}</option>`;
+        docSel.innerHTML += `<option value="${cat.id}">${escapeHtml(cat.name)}</option>`;
+      });
+
+      filterSel.value = currentFilter;
+    }
+
+    function renderDocuments() {
+      const tbody = document.getElementById("docs-tbody");
+      const keyword = document.getElementById("search-input").value.toLowerCase().trim();
+      const catFilter = document.getElementById("filter-category").value;
+      const isLoggedIn = Boolean(state.user);
+
+      const rows = state.documents.filter(doc => {
+        if (!isLoggedIn && doc.visibility === "internal") return false;
+        if (catFilter && String(doc.category_id) !== String(catFilter)) return false;
+        if (keyword) {
+          const hay = `${doc.document_number || ""} ${doc.title || ""} ${doc.sender_recipient || ""}`.toLowerCase();
+          if (!hay.includes(keyword)) return false;
+        }
+        return true;
+      });
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${isLoggedIn ? 9 : 8}" class="p-5 text-center text-slate-500">Tidak ada dokumen yang sesuai.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(doc => {
+        const catObj = state.categories.find(c => String(c.id) === String(doc.category_id));
+        const catName = catObj ? catObj.name : "-";
+        const linkHtml = doc.file_url
+          ? `<a href="${escapeAttr(doc.file_url)}" target="_blank" class="text-blue-600 hover:underline font-medium">Buka</a>`
+          : `<span class="text-slate-400">-</span>`;
+
+        const actionHtml = isLoggedIn
+          ? `<td class="p-3 whitespace-nowrap space-x-2">
+               <button onclick="openEditDocModal('${escapeAttr(doc.id)}')" class="text-amber-600 hover:underline font-medium">Edit</button>
+               <button onclick="handleDeleteDocument('${escapeAttr(doc.id)}')" class="text-red-600 hover:underline font-medium">Hapus</button>
+             </td>`
+          : "";
+
+        return `
+          <tr class="border-b hover:bg-slate-50">
+            <td class="p-3 font-medium whitespace-nowrap">${escapeHtml(doc.document_number)}</td>
+            <td class="p-3">
+              <div class="font-medium">${escapeHtml(doc.title)}</div>
+              ${doc.description ? `<div class="text-xs text-slate-500">${escapeHtml(doc.description)}</div>` : ""}
+            </td>
+            <td class="p-3 whitespace-nowrap"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-xs font-medium">${escapeHtml(catName)}</span></td>
+            <td class="p-3 whitespace-nowrap">${escapeHtml(String(doc.document_date || "").slice(0, 10))}</td>
+            <td class="p-3">${escapeHtml(doc.sender_recipient || "-")}</td>
+            <td class="p-3">${escapeHtml(doc.physical_location || "-")}</td>
+            <td class="p-3 whitespace-nowrap text-xs">${escapeHtml(doc.visibility || "public")}</td>
+            <td class="p-3 whitespace-nowrap">${linkHtml}</td>
+            ${actionHtml}
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function openDocModal() {
+      document.getElementById("doc-modal-title").textContent = "Tambah Dokumen";
+      document.getElementById("doc-form").reset();
+      document.getElementById("doc-id").value = "";
+      document.getElementById("doc-date").value = new Date().toISOString().slice(0, 10);
+      toggleModal("doc-modal", true);
+    }
+
+    function openEditDocModal(id) {
+      const doc = state.documents.find(d => String(d.id) === String(id));
+      if (!doc) return;
+      document.getElementById("doc-modal-title").textContent = "Edit Dokumen";
+      document.getElementById("doc-id").value = doc.id;
+      document.getElementById("doc-number").value = doc.document_number || "";
+      document.getElementById("doc-category").value = doc.category_id || "";
+      document.getElementById("doc-title").value = doc.title || "";
+      document.getElementById("doc-date").value = String(doc.document_date || "").slice(0, 10);
+      document.getElementById("doc-sender").value = doc.sender_recipient || "";
+      document.getElementById("doc-url").value = doc.file_url || "";
+      document.getElementById("doc-location").value = doc.physical_location || "";
+      document.getElementById("doc-visibility").value = doc.visibility || "public";
+      document.getElementById("doc-desc").value = doc.description || "";
+      toggleModal("doc-modal", true);
+    }
+
+    async function handleSaveDocument(e) {
+      e.preventDefault();
+      if (!state.user) return;
+
+      const id = document.getElementById("doc-id").value;
+      const payloadData = {
+        category_id: document.getElementById("doc-category").value,
+        document_number: document.getElementById("doc-number").value.trim(),
+        title: document.getElementById("doc-title").value.trim(),
+        document_date: document.getElementById("doc-date").value,
+        sender_recipient: document.getElementById("doc-sender").value.trim(),
+        file_url: document.getElementById("doc-url").value.trim(),
+        physical_location: document.getElementById("doc-location").value.trim(),
+        visibility: document.getElementById("doc-visibility").value,
+        description: document.getElementById("doc-desc").value.trim()
+      };
+      if (id) payloadData.id = id;
+
+      const res = await apiPost({
+        action: id ? "update_document" : "add_document",
+        role: state.user.role,
+        user_id: state.user.id,
+        data: payloadData
+      });
+
+      if (res.status === "success") {
+        toggleModal("doc-modal", false);
+        showAlert(res.message);
+        await loadInitialData();
+      } else {
+        showAlert(res.message || "Gagal menyimpan dokumen.", true);
+      }
+    }
+
+    async function handleDeleteDocument(id) {
+      if (!state.user || !confirm("Yakin ingin menghapus dokumen ini?")) return;
+      const res = await apiPost({
+        action: "delete_document",
+        role: state.user.role,
+        user_id: state.user.id,
+        id
+      });
+      if (res.status === "success") {
+        showAlert(res.message);
+        await loadInitialData();
+      } else {
+        showAlert(res.message || "Gagal menghapus dokumen.", true);
+      }
+    }
+
+    // --- KELOLA KATEGORI (Super Admin) ---
+    function renderCategories() {
+      const tbody = document.getElementById("categories-tbody");
+      tbody.innerHTML = state.categories.map(cat => `
+        <tr class="border-b">
+          <td class="p-3">${escapeHtml(cat.id)}</td>
+          <td class="p-3 font-medium">${escapeHtml(cat.name)}</td>
+          <td class="p-3">${escapeHtml(cat.description || "-")}</td>
+          <td class="p-3">
+            <button onclick="handleDeleteCategory('${escapeAttr(cat.id)}')" class="text-red-600 hover:underline font-medium">Hapus</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function handleAddCategory(e) {
+      e.preventDefault();
+      if (!state.user || state.user.role !== "super_admin") return;
+      const name = document.getElementById("cat-name").value
