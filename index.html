@@ -12,8 +12,8 @@
   <header class="bg-blue-700 text-white shadow">
     <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap justify-between items-center gap-3">
       <div>
-        <h1 class="text-xl font-bold">EARSET - e Arsip Aset BPKAD Promal</h1>
-        <p class="text-xs text-blue-100">Manajemen Berkas & Dokumen Aset</p>
+        <h1 class="text-xl font-bold">Sistem Manajemen Dokumen & Surat</h1>
+        <p class="text-xs text-blue-100">Frontend GitHub Pages • Backend Google Apps Script & Spreadsheet</p>
       </div>
       <div class="flex items-center gap-3">
         <span id="role-badge" class="bg-blue-800 px-3 py-1 rounded-full text-xs font-semibold">
@@ -229,7 +229,7 @@
 
   <script>
     // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzRzuyZiAmapA-Ejp_EYpPrtOJcg52rmlRgZTcl0MyR2G2uIw7Fgp9A_oIwboT0SisqIA/exec";
+    const SCRIPT_URL = "GANTI_DENGAN_WEB_APP_URL_ANDA";
 
     let state = {
       user: null, // { id, username, role } atau null (Guest)
@@ -506,4 +506,139 @@
     async function handleAddCategory(e) {
       e.preventDefault();
       if (!state.user || state.user.role !== "super_admin") return;
-      const name = document.getElementById("cat-name").value
+      const name = document.getElementById("cat-name").value.trim();
+      const description = document.getElementById("cat-desc").value.trim();
+
+      const res = await apiPost({
+        action: "add_category",
+        role: state.user.role,
+        user_id: state.user.id,
+        name,
+        description
+      });
+      if (res.status === "success") {
+        document.getElementById("form-add-category").reset();
+        showAlert(res.message);
+        await loadInitialData();
+      } else {
+        showAlert(res.message || "Gagal menambah kategori.", true);
+      }
+    }
+
+    async function handleDeleteCategory(id) {
+      if (!state.user || state.user.role !== "super_admin" || !confirm("Hapus kategori ini?")) return;
+      const res = await apiPost({
+        action: "delete_category",
+        role: state.user.role,
+        user_id: state.user.id,
+        id
+      });
+      if (res.status === "success") {
+        showAlert(res.message);
+        await loadInitialData();
+      } else {
+        showAlert(res.message || "Gagal menghapus kategori.", true);
+      }
+    }
+
+    // --- KELOLA USER (Super Admin) ---
+    function renderUsers() {
+      const tbody = document.getElementById("users-tbody");
+      tbody.innerHTML = state.users.map(u => `
+        <tr class="border-b">
+          <td class="p-3">${escapeHtml(u.id)}</td>
+          <td class="p-3 font-medium">${escapeHtml(u.username)}</td>
+          <td class="p-3 font-mono text-xs">${escapeHtml(u.password)}</td>
+          <td class="p-3">${escapeHtml(u.role)}</td>
+          <td class="p-3">
+            <button onclick="handleDeleteUser('${escapeAttr(u.id)}')" class="text-red-600 hover:underline font-medium">Hapus</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function handleAddUser(e) {
+      e.preventDefault();
+      if (!state.user || state.user.role !== "super_admin") return;
+      const username = document.getElementById("new-username").value.trim();
+      const password = document.getElementById("new-password").value;
+      const user_role = document.getElementById("new-role").value;
+
+      const res = await apiPost({
+        action: "add_user",
+        role: state.user.role,
+        user_id: state.user.id,
+        username,
+        password,
+        user_role
+      });
+      if (res.status === "success") {
+        document.getElementById("form-add-user").reset();
+        showAlert(res.message);
+        await loadInitialData();
+      } else {
+        showAlert(res.message || "Gagal menambah user.", true);
+      }
+    }
+
+    async function handleDeleteUser(id) {
+      if (!state.user || state.user.role !== "super_admin" || !confirm("Hapus user ini?")) return;
+      const res = await apiPost({
+        action: "delete_user",
+        role: state.user.role,
+        user_id: state.user.id,
+        id
+      });
+      if (res.status === "success") {
+        showAlert(res.message);
+        await loadInitialData();
+      } else {
+        showAlert(res.message || "Gagal menghapus user.", true);
+      }
+    }
+
+    // --- LOGIN & LOGOUT ---
+    async function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById("login-username").value.trim();
+      const password = document.getElementById("login-password").value;
+
+      const res = await apiPost({ action: "login", username, password });
+      if (res.status === "success") {
+        state.user = res.user;
+        toggleModal("login-modal", false);
+        document.getElementById("login-username").value = "";
+        document.getElementById("login-password").value = "";
+        updateRoleUI();
+        showAlert(`Berhasil login sebagai ${state.user.username} (${state.user.role}).`);
+        await loadInitialData();
+      } else {
+        showAlert(res.message || "Login gagal.", true);
+      }
+    }
+
+    function handleLogout() {
+      state.user = null;
+      state.users = [];
+      updateRoleUI();
+      renderDocuments();
+      showAlert("Anda telah logout (kembali ke mode Guest).");
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? "").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    updateRoleUI();
+    loadInitialData();
+  </script>
+</body>
+</html>
